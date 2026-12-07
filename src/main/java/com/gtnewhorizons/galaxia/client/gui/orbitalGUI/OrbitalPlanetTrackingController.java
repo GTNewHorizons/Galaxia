@@ -10,7 +10,7 @@ final class OrbitalPlanetTrackingController {
         SELECT_ONLY
     }
 
-    private OrbitalMapClickMode clickMode = OrbitalMapClickMode.HIERARCHY;
+    private OrbitalMapClickMode clickMode = OrbitalMapClickMode.FOLLOW;
     private boolean following;
     private CelestialObject focusedBody;
 
@@ -19,7 +19,7 @@ final class OrbitalPlanetTrackingController {
     }
 
     void setClickMode(OrbitalMapClickMode clickMode) {
-        this.clickMode = clickMode == null ? OrbitalMapClickMode.HIERARCHY : clickMode;
+        this.clickMode = clickMode == null ? OrbitalMapClickMode.FOLLOW : clickMode;
     }
 
     boolean isFollowing() {
@@ -33,6 +33,10 @@ final class OrbitalPlanetTrackingController {
     ClickAction clickBody(CelestialObject body, boolean canOpenHierarchy) {
         if (body == null) return ClickAction.SELECT_ONLY;
         if (clickMode == OrbitalMapClickMode.FOLLOW) {
+            if (canOpenHierarchy && focusedBody != null
+                && focusedBody.key()
+                    .equals(body.key()))
+                return ClickAction.SELECT_ONLY;
             track(body);
             return ClickAction.TRACK_ONLY;
         }

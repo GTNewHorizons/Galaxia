@@ -13,6 +13,7 @@ import com.gtnewhorizons.galaxia.registry.celestial.CelestialObjectId;
 import com.gtnewhorizons.galaxia.registry.celestial.CelestialObjectKey;
 import com.gtnewhorizons.galaxia.registry.celestial.CelestialRegistry;
 import com.gtnewhorizons.galaxia.registry.dimension.DimensionEnum;
+import com.gtnewhorizons.galaxia.registry.dimension.OrbitDimensions;
 import com.gtnewhorizons.galaxia.registry.orbital.OrbitalTransferPlanner;
 
 public final class GalaxiaCelestialAPI {
@@ -51,7 +52,12 @@ public final class GalaxiaCelestialAPI {
         return CelestialRegistry.findByDimension(dimension);
     }
 
+    /**
+     * Celestial body a dimension belongs to. Orbit dimensions belong to the body they circle
+     */
     public static Optional<CelestialObject> findByDimension(int dimensionId) {
+        Optional<OrbitDimensions.Orbit> orbit = OrbitDimensions.byDimension(dimensionId);
+        if (orbit.isPresent()) return orbit.map(OrbitDimensions.Orbit::body);
         DimensionEnum dimension = DimensionEnum.fromId(dimensionId);
         return dimension == null ? Optional.empty() : findByDimension(dimension);
     }
@@ -173,15 +179,15 @@ public final class GalaxiaCelestialAPI {
 
     public static CelestialObject findStar(CelestialObject root, CelestialObjectKey targetKey) {
         if (root == null || targetKey == null) return null;
-        CelestialObject target = get(targetKey).orElse(null);
-        CelestialObject star = findStar(root, target);
-        if (star != null || target == null || target.parentKey() == null) return star;
-        return findStar(root, target.parentKey());
+        CelestialObject target = ancestryTarget(targetKey);
+        return findStar(root, target);
     }
 
     public static CelestialObject findStar(CelestialObject root, CelestialObject target) {
         if (root == null || target == null) return null;
-        return findStarRec(root, target, null);
+        CelestialObject star = findStarRec(root, target, null);
+        if (star != null || target.parentKey() == null) return star;
+        return findStar(root, target.parentKey());
     }
 
     private static CelestialObject findStarRec(CelestialObject current, CelestialObject target,
@@ -201,7 +207,7 @@ public final class GalaxiaCelestialAPI {
 
     public static CelestialObject findPlanetaryAnchor(CelestialObject root, CelestialObjectKey targetKey) {
         if (root == null || targetKey == null) return null;
-        CelestialObject target = get(targetKey).orElse(null);
+        CelestialObject target = ancestryTarget(targetKey);
         CelestialObject anchor = findPlanetaryAnchor(root, target);
         if (anchor != null || target == null || target.parentKey() == null) return anchor;
         return target;
@@ -225,6 +231,15 @@ public final class GalaxiaCelestialAPI {
             if (found != null) return found;
         }
         return null;
+    }
+
+    private static CelestialObject ancestryTarget(CelestialObjectKey targetKey) {
+        CelestialObject target = get(targetKey).orElse(null);
+        if (target != null || !targetKey.isMinorBody()) return target;
+        return get(
+            CelestialObjectKey.registered(
+                targetKey.minorBodyId()
+                    .parentBodyId())).orElse(null);
     }
 
     /**

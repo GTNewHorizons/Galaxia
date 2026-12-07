@@ -1,10 +1,8 @@
 package com.gtnewhorizons.galaxia.core.network;
 
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.Teleporter;
-import net.minecraft.world.WorldServer;
+
+import com.gtnewhorizons.galaxia.registry.dimension.DimensionTeleport;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -57,72 +55,33 @@ public class TeleportRequestPacket implements IMessage {
     /**
      * Handler class for the teleport request packet message
      */
+
     public static class Handler implements IMessageHandler<TeleportRequestPacket, IMessage> {
 
-        /**
-         * Handler for on sending a new packet request
-         *
-         * @param message The message being sent
-         * @param ctx     The message context
-         * @return null - signature can be ignored, only there due to override
-         */
         @Override
         public IMessage onMessage(TeleportRequestPacket message, MessageContext ctx) {
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
-            MinecraftServer server = player.mcServer;
-            WorldServer targetWorld = server.worldServerForDimension(message.dim);
+            if (player == null) return null;
 
-            if (targetWorld == null) return null;
+            ServerTickTaskQueue.schedule(() -> {
+                if (player.isDead) return;
+                if (!DebugActionAuthorization.isAuthorized(player)) return;
 
-            if (player.dimension == message.dim) {
-                placePlayer(message, player);
-                return null;
-            }
+                if (!Double.isFinite(message.x) || !Double.isFinite(message.y) || !Double.isFinite(message.z)) {
+                    return;
+                }
 
-            player.mountEntity(null);
-            server.getConfigurationManager()
-                .transferPlayerToDimension(player, message.dim, new Teleporter(targetWorld) {
+                boolean allowed = DimensionTeleport.destinations()
+                    .stream()
+                    .anyMatch(destination -> destination.dimension() == message.dim);
 
-                    /**
-                     * Overriding the method to place entity in a new location (portal)
-                     *
-                     * @param entity The entity to move
-                     * @param px     Portal x coordinate
-                     * @param py     Portal y coordinate
-                     * @param pz     Portal z coordinate
-                     * @param yaw    The desired yaw of the entity
-                     */
-                    @Override
-                    public void placeInPortal(Entity entity, double px, double py, double pz, float yaw) {
-                        entity.setLocationAndAngles(
-                            message.x,
-                            message.y,
-                            message.z,
-                            entity.rotationYaw,
-                            entity.rotationPitch);
-                    }
+                if (!allowed) return;
 
-                    /**
-                     * Can ignore - just required for override
-                     *
-                     * @param entity Entity to transport
-                     * @return true
-                     */
-                    @Override
-                    public boolean makePortal(Entity entity) {
-                        return true;
-                    }
-                });
+                DimensionTeleport.teleport(player, message.dim, message.x, message.y, message.z);
+            });
 
             return null;
         }
-
-        private void placePlayer(TeleportRequestPacket message, EntityPlayerMP player) {
-            double landY = message.y + 0.5;
-            player.setLocationAndAngles(message.x, landY, message.z, player.rotationYaw, player.rotationPitch);
-            player.fallDistance = 0f;
-            player.motionX = player.motionY = player.motionZ = 0;
-        }
-
     }
+
 }

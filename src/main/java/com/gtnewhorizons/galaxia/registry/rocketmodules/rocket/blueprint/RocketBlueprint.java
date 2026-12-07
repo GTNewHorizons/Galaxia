@@ -24,9 +24,7 @@ public class RocketBlueprint {
     public RocketBlueprint copy() {
         RocketBlueprint copy = new RocketBlueprint();
         copy.name = this.name;
-        for (RocketPartInstance part : parts) {
-            copy.parts.add(part.copy());
-        }
+        copy.parts.addAll(parts);
         return copy;
     }
 
@@ -41,28 +39,24 @@ public class RocketBlueprint {
         return true;
     }
 
+    /**
+     * Adds a part without the overlap and adjacency checks, for blueprints rebuilt from parts that were already valid
+     *
+     * @param part The part to add
+     */
+    public void addPartUnchecked(RocketPartInstance part) {
+        parts.add(part);
+    }
+
     public void removePartAt(int x, int y, int z) {
         parts.removeIf(p -> p.x() == x && p.y() == y && p.z() == z);
     }
 
     public boolean canPlacePart(RocketPartInstance candidate) {
-        for (RocketPartInstance existing : parts) {
-            if (existing.overlaps(candidate)) {
-                return false;
-            }
-        }
-
-        if (parts.isEmpty()) {
-            return true;
-        }
-
-        for (RocketPartInstance existing : parts) {
-            if (candidate.isAdjacentTo(existing)) {
-                return true;
-            }
-        }
-
-        return false;
+        return parts.stream()
+            .noneMatch(existing -> existing.overlaps(candidate))
+            && (parts.isEmpty() || parts.stream()
+                .anyMatch(candidate::isAdjacentTo));
     }
 
     public NBTTagCompound serializeNBT() {

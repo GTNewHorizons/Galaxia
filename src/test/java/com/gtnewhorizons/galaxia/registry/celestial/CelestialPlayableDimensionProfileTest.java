@@ -3,9 +3,7 @@ package com.gtnewhorizons.galaxia.registry.celestial;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.util.Set;
-import java.util.stream.Collectors;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,25 +16,15 @@ import com.gtnewhorizons.galaxia.testing.GalaxiaTestBootstrap;
 final class CelestialPlayableDimensionProfileTest {
 
     @Test
-    void registryExposesOnlyPlayableBodiesWithDimensionProfiles() {
+    void everyGalaxiaDimensionResolvesThroughCelestialRegistry() {
         GalaxiaTestBootstrap.ensureCelestialRegistry();
 
-        Set<DimensionEnum> playableDimensions = CelestialRegistry.getPlayableBodies()
-            .stream()
-            .map(
-                body -> body.playableDimensionProfile()
-                    .dimension())
-            .collect(Collectors.toSet());
-
-        assertEquals(
-            Set.of(
-                DimensionEnum.MARS,
-                DimensionEnum.MOON,
-                DimensionEnum.FROZEN_BELT,
-                DimensionEnum.OVERWORLD,
-                DimensionEnum.OVERWORLD_ORBIT),
-            playableDimensions);
-
+        for (DimensionEnum dimension : DimensionEnum.values()) {
+            assertTrue(
+                CelestialRegistry.findByDimension(dimension)
+                    .isPresent(),
+                () -> "Dimension has no celestial object: " + dimension);
+        }
     }
 
     @Test
